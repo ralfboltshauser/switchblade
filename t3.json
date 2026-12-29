@@ -1,0 +1,9 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "local",
+  "defaultWorktreeBaseRef": "personal",
+  "iconPath": "assets/AppIcon-1024.png",
+  "scripts": [
+    { "name": "Update Switchblade", "command": "./scripts/update-switchblade", "icon": "build" }
+  ]
+}

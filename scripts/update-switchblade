@@ -1,0 +1,18 @@
+#!/bin/bash
+# @raycast.title Update Switchblade
+# @raycast.description Merge upstream, build and restart my fork in a new T3 thread
+# @raycast.mode compact
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app="/Applications/T3 Code (Personal).app/Contents"
+export T3CODE_HOME="$HOME/.local/share/t3code-personal-mac"
+export ELECTRON_RUN_AS_NODE=1
+cli=("$app/MacOS/T3 Code (Beta)" "$app/Resources/app.asar/apps/server/dist/bin.mjs")
+if [[ ${1:-} == --check ]]; then
+  "${cli[@]}" thread list --project .
+  exit
+fi
+id=$("${cli[@]}" thread start --local --title "Update Switchblade" . \
+  'Update Switchblade now. Read .agents/skills/switchblade-update/SKILL.md and run the full merge, build, commit, push, install and verification workflow. Ask me here before resolving any conflicts.')
+echo "Started Update Switchblade in T3 Code"
+echo "$id"

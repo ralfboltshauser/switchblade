@@ -55,6 +55,10 @@ pub const MENU_PASTE_DISPATCHED: i32 = 412
 pub const MENU_PASTE_PARTIAL: i32 = 413
 /// Shared async HTTP queue ready wakeup (`SWITCHBLADE_MENU_HTTP_READY`).
 pub const MENU_HTTP_READY: i32 = 414
+/// Solo Windows-key tap captured while the Windows Summon Hotkey recorder is listening (`SWITCHBLADE_MENU_WIN_KEY_TAP`).
+pub const MENU_WIN_KEY_TAP: i32 = 415
+/// Sentinel `key_code` for `DesktopHost.set_summon_keys`: opt-in solo Windows-key tap on Windows (`SWITCHBLADE_SUMMON_KEY_WIN`).
+pub const SUMMON_KEY_WIN: u64 = 65534
 
 /// Flags bitmask for `DesktopHost.http_send` (`SWITCHBLADE_HTTP_*` in `mac/switchblade_abi.h`).
 pub const HTTP_NO_REDIRECT: u64 = 1

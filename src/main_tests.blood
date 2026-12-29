@@ -282,13 +282,16 @@ test "--hotkey parses cmd+space and opt+space and overrides startup_wants_cmd_sp
         assert cli_test("--hotkey", "ALT+SPACE").cli_hotkey == SummonHotkey.OptSpace
         assert cli_test("--hotkey", "ctrl+space").cli_hotkey == SummonHotkey.CmdSpace
         assert cli_test("--hotkey", "super+space").cli_hotkey == SummonHotkey.CtrlSpace
+        assert cli_test("--hotkey", "win").cli_hotkey == (if std.os.windows() { SummonHotkey.Win } else { SummonHotkey.Auto })
     } else {
         assert cli_test("--hotkey", "ctrl+space").cli_hotkey == SummonHotkey.CtrlSpace
         assert cli_test("--hotkey", "cmd+shift+space").cli_hotkey == SummonHotkey.Custom { mac_keycode: 49, mods: MOD_CMD | MOD_SHIFT }
+        assert cli_test("--hotkey", "win").cli_hotkey == SummonHotkey.Auto
     }
     assert startup_wants_cmd_space(SummonHotkey.CmdSpace, SummonHotkey.OptSpace, true)
     assert !startup_wants_cmd_space(SummonHotkey.OptSpace, SummonHotkey.CmdSpace, false)
     assert !startup_wants_cmd_space(SummonHotkey.CtrlSpace, SummonHotkey.CmdSpace, false)
+    assert !startup_wants_cmd_space(SummonHotkey.Win, SummonHotkey.CmdSpace, false)
     assert !startup_wants_cmd_space(SummonHotkey.Custom { mac_keycode: 49, mods: MOD_CMD | MOD_SHIFT }, SummonHotkey.CmdSpace, false)
     assert startup_wants_cmd_space(SummonHotkey.Auto, SummonHotkey.Auto, false)
     assert !startup_wants_cmd_space(SummonHotkey.Auto, SummonHotkey.Auto, true)

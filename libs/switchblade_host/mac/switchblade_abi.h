@@ -169,6 +169,8 @@ _Static_assert(offsetof(ConfettiUniforms, field_dv) == 76, "ConfettiUniforms.fie
 // A negative ticket here means a prefix was sent before the inline paste stopped.
 #define SWITCHBLADE_MENU_PASTE_PARTIAL 413
 #define SWITCHBLADE_MENU_HTTP_READY 414
+// Solo Windows-key tap captured while the Windows Summon Hotkey recorder is listening.
+#define SWITCHBLADE_MENU_WIN_KEY_TAP 415
 
 // HostEvent.a codes on a Tick event (SWITCHBLADE_EV_TICK == 1u).
 #define SWITCHBLADE_TICK_CAMERA_FRAME 2
@@ -236,6 +238,10 @@ _Static_assert(offsetof(ConfettiUniforms, field_dv) == 76, "ConfettiUniforms.fie
 #define SWITCHBLADE_HYPERKEY_PENDING      5u
 #define SWITCHBLADE_HYPERKEY_READY        6u
 #define SWITCHBLADE_HYPERKEY_NO_KEYBOARD  7u
+
+// Sentinel key_code for switchblade_mac_set_summon_keys: opt-in solo Windows-key tap (Windows only).
+// >= 128 so macOS treats it as disarm and it never collides with a hardware keycode (0..127).
+#define SWITCHBLADE_SUMMON_KEY_WIN 65534u
 
 // Flags bitmask for the shared HTTP transport (switchblade_mac_http_send).
 #define SWITCHBLADE_HTTP_NO_REDIRECT    1u

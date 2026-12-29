@@ -351,6 +351,8 @@ priv fn host_unregister_hotkey(host: HostHandle, hotkey_id: u64) needs { Input }
 
 /// Keycode that disarms summon key capture (`DesktopHost.set_summon_keys`).
 priv const SUMMON_KEYS_OFF: u64 = 0xFFFF
+/// Sentinel keycode that arms the Windows-only solo Windows-key tap summon (`DesktopHost.set_summon_keys`).
+priv const SUMMON_KEYS_WIN: u64 = switchblade_host.SUMMON_KEY_WIN
 
 /// Registers the summon hotkey and arms summon key capture on the same chord, so keys typed before
 /// the panel takes focus reach it instead of the app the user came from.

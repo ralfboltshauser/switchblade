@@ -25,14 +25,18 @@ pub enum SummonHotkey {
     CmdSpace,
     OptSpace,
     CtrlSpace,
+    /// Windows-only opt-in solo Windows-key tap (`VK_LWIN` or `VK_RWIN`).
+    Win,
     Custom { mac_keycode: u32, mods: u32 },
 }
 
 /// Windows and Linux have no Spotlight, so their normal default is Alt+Space; an explicit
-/// preference still wins. macOS keeps the `Auto` choice.
+/// preference still wins. Non-Windows platforms treat the Windows-only `Win` tap as `Auto`,
+/// and macOS keeps the `Auto` choice.
 @budget(max_heap_allocs: 0)
 priv fn startup_summon_pref(platform: Platform, pref: SummonHotkey) -> SummonHotkey {
-    if !platform.is_macos() && pref is SummonHotkey.Auto { SummonHotkey.OptSpace } else { pref }
+    let eff = if !platform.is_windows() && pref is SummonHotkey.Win { SummonHotkey.Auto } else { pref }
+    if !platform.is_macos() && eff is SummonHotkey.Auto { SummonHotkey.OptSpace } else { eff }
 }
 
 /// True when startup should register `⌘Space` rather than `⌥Space`: never when `OptSpace` was
@@ -40,7 +44,7 @@ priv fn startup_summon_pref(platform: Platform, pref: SummonHotkey) -> SummonHot
 @budget(max_heap_allocs: 0)
 priv fn resolve_summon_hotkey(pref: SummonHotkey, spotlight_active: bool) -> bool {
     match pref {
-        SummonHotkey.OptSpace | SummonHotkey.CtrlSpace | SummonHotkey.Custom { .. } => false
+        SummonHotkey.OptSpace | SummonHotkey.CtrlSpace | SummonHotkey.Win | SummonHotkey.Custom { .. } => false
         SummonHotkey.Auto | SummonHotkey.CmdSpace => !spotlight_active
     }
 }

@@ -92,7 +92,7 @@ pub const CLI_USAGE: str = "usage: switchblade [flag...] [switchblade://...]
 
   --show, --toggle             show or toggle the running panel, or start visible
   --hidden, --background       start hidden; the hotkey summons the panel
-  --hotkey CHORD               prefer this summon hotkey: opt+space, cmd+space, ctrl+space, or a chord (e.g. cmd+shift+space; Windows default alt+space)
+  --hotkey CHORD               prefer this summon hotkey: opt+space, cmd+space, ctrl+space, win (Windows), or a chord (e.g. cmd+shift+space; Windows default alt+space)
   --root DIR                   index files under DIR (repeat for multiple folders)
   --glass PRESET               start on a glass preset, airiest to densest: mist, dusk, obsidian,
                                carbon, solid, or a saved custom1..custom6
@@ -426,7 +426,7 @@ priv fn proof_settings_page(name: str) -> SettingsPage {
 priv fn startup_wants_cmd_space(cli_hotkey: SummonHotkey, pref: SummonHotkey, spotlight_active: bool) -> bool {
     match cli_hotkey {
         SummonHotkey.CmdSpace => true
-        SummonHotkey.OptSpace | SummonHotkey.CtrlSpace | SummonHotkey.Custom { .. } => false
+        SummonHotkey.OptSpace | SummonHotkey.CtrlSpace | SummonHotkey.Win | SummonHotkey.Custom { .. } => false
         SummonHotkey.Auto => resolve_summon_hotkey(pref, spotlight_active)
     }
 }

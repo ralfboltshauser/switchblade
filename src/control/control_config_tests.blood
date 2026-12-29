@@ -405,6 +405,11 @@ test "ctl config summon_hotkey accepts presets and custom chords, rejects invali
     assert ov.summon_hotkey == SummonHotkey.CmdSpace
     assert config_set_on_overrides(mut ov, ix, std.json.Value.Str { value: "alt+space" }, Platform.Windows) is .Ok
     assert ov.summon_hotkey == SummonHotkey.OptSpace
+    assert config_set_on_overrides(mut ov, ix, std.json.Value.Str { value: "win" }, Platform.Windows) is .Ok
+    assert ov.summon_hotkey == SummonHotkey.Win && cfg_summon_slug(ov.summon_hotkey) == "win"
+    assert config_set_on_overrides(mut ov, ix, std.json.Value.Str { value: "win" }, Platform.MacOS) is .Err
+    assert config_set_on_overrides(mut ov, ix, std.json.Value.Str { value: "win" }, Platform.Linux) is .Err
+    assert CONFIG_SPECS[ix].desc.contains("administrator")
     assert config_set_on_overrides(mut ov, ix, std.json.Value.Str { value: "cmd+shift+space" }, Platform.MacOS) is .Ok
     assert ov.summon_hotkey == SummonHotkey.Custom { mac_keycode: 49, mods: MOD_CMD | MOD_SHIFT }
     assert cfg_summon_slug(ov.summon_hotkey) == "cmd+shift+space"
@@ -439,6 +444,16 @@ test "ctl config summon_hotkey accepts presets and custom chords, rejects invali
 
         let rst = ctl_dispatch_live(mut st, mut vs, host, ctl_req_json("config.reset", CtlConfigResetArgs { key: "summon_hotkey" }), 50)
         assert ctl_response_is_ok(rst) && st.overrides.summon_hotkey == SummonHotkey.Auto && st.panel.active_summon_hotkey == SummonHotkey.OptSpace
+
+        // Live Windows ctl config set/get/reset for solo Win-key summon.
+        let wst = test_launcher(ViewMode.Root, true)
+        wst.platform = Platform.Windows
+        assert ctl_response_is_ok(ctl_dispatch_live(mut wst, mut vs, host, cfg_test_set_req("summon_hotkey", "\"win\""), 60))
+        assert wst.overrides.summon_hotkey == SummonHotkey.Win && wst.panel.active_summon_hotkey == SummonHotkey.Win
+        let wgot = ctl_dispatch_live(mut wst, mut vs, host, cfg_test_get_req("summon_hotkey"), 70)
+        assert ctl_response_is_ok(wgot) && wgot.contains("\"win\"")
+        let wrst = ctl_dispatch_live(mut wst, mut vs, host, ctl_req_json("config.reset", CtlConfigResetArgs { key: "summon_hotkey" }), 80)
+        assert ctl_response_is_ok(wrst) && wst.overrides.summon_hotkey == SummonHotkey.Auto && wst.panel.active_summon_hotkey == SummonHotkey.OptSpace
     }
 }
 

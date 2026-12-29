@@ -19,13 +19,15 @@ priv fn summon_hotkey_from_chord(mac_keycode: u32, mods_raw: u32) -> SummonHotke
     SummonHotkey.Custom { mac_keycode, mods }
 }
 
-/// Hardware `(mac_keycode, mods)` for a concrete `SummonHotkey` (`Auto` yields `⌥Space`).
+/// Hardware `(mac_keycode, mods)` for a concrete `SummonHotkey` (`Auto` yields `⌥Space`;
+/// `Win` yields the `SUMMON_KEYS_WIN` sentinel outside `0..127` so it never clashes with custom hotkeys).
 @budget(max_heap_allocs: 0)
 priv fn summon_hotkey_chord(hk: SummonHotkey) -> (u32, u32) {
     match hk {
         SummonHotkey.CmdSpace => (KEYCODE_SPACE.to_u32(), MOD_CMD)
         SummonHotkey.OptSpace | SummonHotkey.Auto => (KEYCODE_SPACE.to_u32(), MOD_ALT)
         SummonHotkey.CtrlSpace => (KEYCODE_SPACE.to_u32(), MOD_CTRL)
+        SummonHotkey.Win => (SUMMON_KEYS_WIN.to_u32(), 0)
         SummonHotkey.Custom { mac_keycode, mods } => (mac_keycode, mods & SUMMON_MOD_MASK)
     }
 }
@@ -35,6 +37,7 @@ priv fn summon_hotkey_chord(hk: SummonHotkey) -> (u32, u32) {
 priv fn summon_resolve_target(platform: Platform, pref: SummonHotkey, spotlight_active: bool) -> SummonHotkey {
     match pref {
         SummonHotkey.Auto => if !platform.is_macos() || spotlight_active { SummonHotkey.OptSpace } else { SummonHotkey.CmdSpace }
+        SummonHotkey.Win => if platform.is_windows() { SummonHotkey.Win } else if !platform.is_macos() || spotlight_active { SummonHotkey.OptSpace } else { SummonHotkey.CmdSpace }
         _ => pref
     }
 }
@@ -52,8 +55,9 @@ priv fn summon_chord_valid(mac_keycode: u32, mods_raw: u32) -> bool {
     true
 }
 
-/// Portable keycap label (no space before `Space`, e.g. `⌘Space`, `⌃Space`, `⌘⇧Space`, `F13`).
+/// Portable keycap label (no space before `Space`, e.g. `⌘Space`, `⌃Space`, `⌘⇧Space`, `F13`, `Win`).
 priv fn summon_hotkey_raw_label(hk: SummonHotkey) -> str {
+    if hk is SummonHotkey.Win { return "Win" }
     let (kc, mods) = summon_hotkey_chord(hk)
     if hotkey_special_by_mac(kc) is .Some(sp) {
         return format_hotkey_key_label(mods, sp.label)
@@ -94,12 +98,13 @@ priv fn summon_hotkey_display_label(platform: Platform, hk: SummonHotkey) -> str
         return match hk {
             SummonHotkey.CmdSpace => "Ctrl+Space"
             SummonHotkey.OptSpace | SummonHotkey.Auto => "Alt+Space"
+            SummonHotkey.Win => "Win"
             _ => shortcut_text(platform, summon_hotkey_raw_label(hk))
         }
     }
     match hk {
         SummonHotkey.CmdSpace => "⌘ Space"
-        SummonHotkey.OptSpace | SummonHotkey.Auto => "⌥ Space"
+        SummonHotkey.OptSpace | SummonHotkey.Auto | SummonHotkey.Win => "⌥ Space"
         SummonHotkey.CtrlSpace => "⌃ Space"
         SummonHotkey.Custom { .. } => summon_hotkey_raw_label(hk)
     }
@@ -124,7 +129,7 @@ priv fn summon_hotkey_boot_label(platform: Platform, hk: SummonHotkey) -> str {
     }
     match hk {
         SummonHotkey.CmdSpace => "Cmd+Space"
-        SummonHotkey.OptSpace | SummonHotkey.Auto => "Opt+Space"
+        SummonHotkey.OptSpace | SummonHotkey.Auto | SummonHotkey.Win => "Opt+Space"
         SummonHotkey.CtrlSpace => "Ctrl+Space"
         SummonHotkey.Custom { .. } => summon_hotkey_slug(hk)
     }
@@ -157,13 +162,14 @@ priv fn summon_keycode_slug(mac_keycode: u32) -> Option<str> {
     .None
 }
 
-/// Portable canonical slug (`auto`, `cmd+space`, `opt+space`, `ctrl+space`, `cmd+shift+space`, `f13`).
+/// Portable canonical slug (`auto`, `cmd+space`, `opt+space`, `ctrl+space`, `win`, `cmd+shift+space`, `f13`).
 priv fn summon_hotkey_slug(hk: SummonHotkey) -> str {
     match hk {
         SummonHotkey.Auto => "auto"
         SummonHotkey.CmdSpace => "cmd+space"
         SummonHotkey.OptSpace => "opt+space"
         SummonHotkey.CtrlSpace => "ctrl+space"
+        SummonHotkey.Win => "win"
         SummonHotkey.Custom { mac_keycode, mods } => {
             let key_slug = summon_keycode_slug(mac_keycode) ?? return "custom:$mods:$mac_keycode"
             let parts: Vec<str> = []
@@ -186,9 +192,13 @@ priv fn summon_hotkey_encode_tsv(hk: SummonHotkey) -> str {
 }
 
 /// Decode a `K` row from `overrides.tsv` using the portable (macOS-bit) modifier names.
-priv fn summon_hotkey_decode_tsv(cols: Vec<str>) -> SummonHotkey {
+/// `win` is Windows-only and reads back as `Auto` on macOS and Linux (and on older builds).
+priv fn summon_hotkey_decode_tsv_for(cols: Vec<str>, platform: Platform) -> SummonHotkey {
     if cols.len() < 2 { return SummonHotkey.Auto }
     let c1 = std.text.lower(std.text.trim(cols[1]))
+    if c1 == "win" {
+        return if platform.is_windows() { SummonHotkey.Win } else { SummonHotkey.Auto }
+    }
     if c1 == "custom" && cols.len() >= 4 {
         let mods_u64 = std.num.parse_u64(cols[2]) ?? return SummonHotkey.Auto
         let kc_u64 = std.num.parse_u64(cols[3]) ?? return SummonHotkey.Auto
@@ -198,6 +208,10 @@ priv fn summon_hotkey_decode_tsv(cols: Vec<str>) -> SummonHotkey {
         return SummonHotkey.Auto
     }
     parse_summon_hotkey(c1, Platform.MacOS) ?? SummonHotkey.Auto
+}
+
+priv fn summon_hotkey_decode_tsv(cols: Vec<str>) -> SummonHotkey {
+    summon_hotkey_decode_tsv_for(cols, Platform.detect())
 }
 
 priv fn summon_parse_mod_token(tok: str, platform: Platform) -> Option<u32> {
@@ -269,6 +283,7 @@ priv fn parse_summon_hotkey(raw: str, platform: Platform) -> Option<SummonHotkey
     let s = std.text.lower(std.text.trim(raw))
     if s.len() == 0 { return .None }
     if s == "auto" { return .Some(SummonHotkey.Auto) }
+    if s == "win" { return if platform.is_windows() { .Some(SummonHotkey.Win) } else { .None } }
     let parts: Vec<str> = std.text.split(s, "+")
     if parts.len() == 0 { return .None }
     let mods: u32 = 0
@@ -284,9 +299,18 @@ priv fn parse_summon_hotkey(raw: str, platform: Platform) -> Option<SummonHotkey
     }
 }
 
+priv fn summon_hotkey_set_msg(platform: Platform, next: SummonHotkey, target: SummonHotkey, disabled_sp: bool) -> str {
+    let lbl = summon_hotkey_compact_label(platform, target)
+    if next is SummonHotkey.Auto { return "Summon hotkey reset to $lbl" }
+    if disabled_sp { return "Summon set to ⌘Space (Spotlight ⌘Space disabled)" }
+    if target is SummonHotkey.Win { return "Summon hotkey set to Win (inactive in administrator windows)" }
+    "Summon hotkey set to $lbl"
+}
+
 /// Register `next` as the active summon hotkey, rolling back to the previous chord on failure.
 /// Updates `st.panel` and `st.overrides.summon_hotkey` in memory; callers persist `overrides.tsv`.
-priv fn app_apply_summon_hotkey(mut st: LauncherState, host: HostHandle, next: SummonHotkey, open_settings_on_spotlight_fail: bool) -> Result<str, str> needs { AppServices } {
+priv fn app_apply_summon_hotkey(mut st: LauncherState, host: HostHandle, requested: SummonHotkey, open_settings_on_spotlight_fail: bool) -> Result<str, str> needs { AppServices } {
+    let next = if !st.platform.is_windows() && requested is SummonHotkey.Win { SummonHotkey.Auto } else { requested }
     if !st.is_live() {
         let target = summon_resolve_target(st.platform, next, st.panel.spotlight_owns_cmd_space)
         let disabled_sp = st.platform.is_macos() && target is SummonHotkey.CmdSpace && st.panel.spotlight_owns_cmd_space
@@ -295,9 +319,7 @@ priv fn app_apply_summon_hotkey(mut st: LauncherState, host: HostHandle, next: S
         st.panel.active_hotkey_registered = true
         st.overrides.summon_hotkey = next
         app_sync_hotkey_cmds(mut st)
-        let lbl = summon_hotkey_compact_label(st.platform, target)
-        let msg = if next is SummonHotkey.Auto { "Summon hotkey reset to $lbl" } else if disabled_sp { "Summon set to ⌘Space (Spotlight ⌘Space disabled)" } else { "Summon hotkey set to $lbl" }
-        return .Ok(msg)
+        return .Ok(summon_hotkey_set_msg(st.platform, next, target, disabled_sp))
     }
     let sp_active = if st.platform.is_macos() { host_spotlight_cmd_space_active() } else { false }
     if st.platform.is_macos() { st.panel.spotlight_owns_cmd_space = sp_active }
@@ -319,13 +341,14 @@ priv fn app_apply_summon_hotkey(mut st: LauncherState, host: HostHandle, next: S
                     "Couldn’t bind $next_lbl — bind switchblade --toggle in your compositor"
                 })
             }
-            return .Err(if restored { "$next_lbl is already in use" } else { "No summon shortcut available" })
+            if !restored { return .Err("No summon shortcut available") }
+            return .Err(if target is SummonHotkey.Win { "Couldn't start the keyboard hook for Win" } else { "$next_lbl is already in use" })
         }
         st.panel.active_summon_hotkey = target
         st.panel.active_hotkey_registered = true
         st.overrides.summon_hotkey = next
         app_sync_hotkey_cmds(mut st)
-        return .Ok(if next is SummonHotkey.Auto { "Summon hotkey reset to $next_lbl" } else { "Summon hotkey set to $next_lbl" })
+        return .Ok(summon_hotkey_set_msg(st.platform, next, target, false))
     }
     let want_cmd = target is SummonHotkey.CmdSpace
     if want_cmd && sp_active && !host_set_spotlight_cmd_space(false) {
@@ -419,6 +442,7 @@ priv fn build_summon_hotkey_actions(st: LauncherState) -> Vec<RowAction> {
     if st.platform.is_windows() {
         out.push(act_with_divider(act_make(RowActionKind.SummonOptSpace, "Use Alt+Space", "command.square", "")))
         out.push(act_make(RowActionKind.SummonCmdSpace, "Use Ctrl+Space", "command.square", ""))
+        out.push(act_make_kw(RowActionKind.SummonWin, ActionSpec { title: "Use Windows Key", symbol: "command.square", shortcut: "", keywords: "win windows key solo tap start menu summon hotkey" }))
     } else if st.platform.is_linux() {
         out.push(act_with_divider(act_make(RowActionKind.SummonOptSpace, "Use Alt+Space", "command.square", "")))
         out.push(act_make(RowActionKind.SummonCmdSpace, "Use Ctrl+Space", "command.square", ""))

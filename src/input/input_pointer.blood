@@ -670,6 +670,7 @@ priv fn app_handle_menu(mut st: LauncherState, mut vs: LauncherViewState, host: 
         HostMenuEvent.CmdTabAppPrev => { app_clear_root_back(mut st); app_cmd_tab_step(mut st, mut vs, host, -1, true, now_ns) }
         HostMenuEvent.CmdTabCommit => app_cmd_tab_commit(mut st, host)
         HostMenuEvent.CmdTabCancel => app_cmd_tab_cancel(mut st, host)
+        HostMenuEvent.WinKeyTap => app_recorder_win_tap(mut st, host, now_ns)
         HostMenuEvent.AppearanceChanged => {
             st.panel.system_dark = ev.b != 0
             app_sync_appearance(mut st, host)

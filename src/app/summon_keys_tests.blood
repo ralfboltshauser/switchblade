@@ -51,6 +51,7 @@ test "the summon key tap stays out of secure input, ignores Switchblade's own ev
 test "summon hotkey constants are disjoint, null-host registration stays safe, and the host seam arms the same chord" {
     // `SUMMON_KEYS_OFF` matches `SK_NO_KEY` in `summon_keys_core.h` and stays outside macOS keycodes (< 128).
     assert SUMMON_KEYS_OFF == 0xFFFF
+    assert SUMMON_KEYS_WIN == 0xFFFE && SUMMON_KEYS_WIN >= 128 && SUMMON_KEYS_WIN != SUMMON_KEYS_OFF
     assert HOTKEY_TOGGLE_ID == 1 && HOTKEY_TOGGLE_ID < HOTKEY_CUSTOM_BASE
 
     provide { std.sys.Host, AppTest } {
@@ -58,6 +59,8 @@ test "summon hotkey constants are disjoint, null-host registration stays safe, a
         // A null host rejects registration on every platform before touching the event tap or display.
         let reg = provide { ui.WindowHost, switchblade_host.DesktopHost, Input.Live } { host_register_summon_hotkey(host, KEYCODE_SPACE, MOD_CMD) }
         assert !reg
+        let reg_win = provide { ui.WindowHost, switchblade_host.DesktopHost, Input.Live } { host_register_summon_hotkey(host, SUMMON_KEYS_WIN, 0) }
+        assert !reg_win
 
         // Keep the seam check that `Input.Live` registration and unregistration drive `set_summon_keys`.
         let surface: str = std.sys.Fs.read_text("src/host/input_service.blood")?

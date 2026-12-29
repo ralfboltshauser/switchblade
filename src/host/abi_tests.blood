@@ -294,6 +294,7 @@ test "switchblade_abi.h mirrors every Menu, Tick and thread kind the host names"
             AbiCode { name: "SWITCHBLADE_MENU_MENU_ITEMS_READY", code: MENU_MENU_ITEMS_READY },
             AbiCode { name: "SWITCHBLADE_MENU_SCHEDULE_CREATE_DONE", code: MENU_SCHEDULE_CREATE_DONE },
             AbiCode { name: "SWITCHBLADE_MENU_HTTP_READY", code: MENU_HTTP_READY },
+            AbiCode { name: "SWITCHBLADE_MENU_WIN_KEY_TAP", code: MENU_WIN_KEY_TAP },
             AbiCode { name: "SWITCHBLADE_MENU_CONTACTS_READY", code: MENU_CONTACTS_READY },
             AbiCode { name: "SWITCHBLADE_MENU_APPEARANCE_CHANGED", code: MENU_APPEARANCE_CHANGED },
             AbiCode { name: "SWITCHBLADE_MENU_AUDIO_READY", code: MENU_AUDIO_READY },
@@ -337,6 +338,7 @@ test "switchblade_abi.h mirrors every Menu, Tick and thread kind the host names"
             AbiCode { name: "SWITCHBLADE_WIN_OP_QUIT", code: switchblade_host.WIN_OP_QUIT.to_i32() },
             AbiCode { name: "SWITCHBLADE_BT_OP_CONNECT", code: switchblade_host.BT_OP_CONNECT.to_i32() },
             AbiCode { name: "SWITCHBLADE_BT_OP_DISCONNECT", code: switchblade_host.BT_OP_DISCONNECT.to_i32() },
+            AbiCode { name: "SWITCHBLADE_SUMMON_KEY_WIN", code: switchblade_host.SUMMON_KEY_WIN.to_i32() },
         ]
         for code in hyperkey_abi_codes() { codes.push(code.clone()) }
         for code in http_abi_codes() { codes.push(code.clone()) }
@@ -529,6 +531,7 @@ test "every Menu event code maps to its HostMenuEvent" {
     assert host_menu_event(ui.HostEvent { a: MENU_CONTROL_REQ, ..ev }) == HostMenuEvent.ControlReq
     assert host_menu_event(ui.HostEvent { a: MENU_DICT_READY, ..ev }) == HostMenuEvent.DictReady
     assert host_menu_event(ui.HostEvent { a: MENU_HTTP_READY, ..ev }) == HostMenuEvent.HttpReady
+    assert host_menu_event(ui.HostEvent { a: MENU_WIN_KEY_TAP, ..ev }) == HostMenuEvent.WinKeyTap
     assert host_menu_event(ui.HostEvent { a: MENU_TABS_READY, ..ev }) == HostMenuEvent.TabsReady
     assert host_menu_event(ui.HostEvent { a: MENU_UNINSTALL_SCAN_READY, ..ev }) == HostMenuEvent.UninstallScanReady
     assert host_menu_event(ui.HostEvent { a: MENU_UNINSTALL_DONE, ..ev }) == HostMenuEvent.UninstallDone

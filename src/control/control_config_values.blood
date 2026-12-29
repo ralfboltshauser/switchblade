@@ -277,7 +277,7 @@ priv fn config_set_on_overrides(mut ov: OverrideStore, idx: u64, val: std.json.V
             if cfg_has_ctrl_ws(raw) {
                 return .Err("invalid value for $key: must not contain control whitespace")
             }
-            ov.summon_hotkey = parse_summon_hotkey(raw, platform) ?? return .Err("invalid value for $key: '$raw' (expected auto, cmd+space, opt+space, ctrl+space, or a valid chord like cmd+shift+space)")
+            ov.summon_hotkey = parse_summon_hotkey(raw, platform) ?? return .Err(if platform.is_windows() { "invalid value for $key: '$raw' (expected auto, alt+space, ctrl+space, win, or a valid chord like ctrl+shift+space)" } else { "invalid value for $key: '$raw' (expected auto, cmd+space, opt+space, ctrl+space, or a valid chord like cmd+shift+space)" })
         }
         ConfigKey.CmdTabSwitcher => { ov.cmd_tab_switcher = cfg_parse_bool(key, val)?; ov.cmd_tab_switcher_set = true }
         ConfigKey.HotkeyToggleVisibility => ov.hotkey_toggle_visibility = cfg_parse_bool(key, val)?

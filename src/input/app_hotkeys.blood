@@ -230,7 +230,8 @@ priv fn app_open_hotkey_recorder(mut st: LauncherState, host: HostHandle, key: s
     st.overlay.actions.rec = HotkeyRecorderState.for_item(HotkeyRecorderTarget { key: key.clone(), title: title.clone(), existing: existing.clone(), icon_path: icon_path.clone(), symbol: symbol.clone() })
     st.overlay.actions.rec.existing = app_hotkey_label(st, existing)
     app_suspend_custom_hotkeys(host)
-    host_hotkey_recorder(host, true)
+    // On Windows, set_hotkey_recorder arms solo-Win capture, which only the Summon Hotkey uses.
+    host_hotkey_recorder(host, !st.platform.is_windows())
     st.dirty = true
 }
 
@@ -431,12 +432,17 @@ priv fn app_recorder_bind_summon(mut st: LauncherState, host: HostHandle, kc: u3
             return ()
         }
     }
+    let clear_owner = if owners.len() == 1 { owners[0].clone() } else { "" }
+    app_recorder_commit_summon(mut st, host, next, clear_owner, now_ns)
+}
+
+priv fn app_recorder_commit_summon(mut st: LauncherState, host: HostHandle, next: SummonHotkey, clear_owner: str, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
     let original_hotkeys = st.overrides.hotkeys.clone()
     let prev_pref = st.overrides.summon_hotkey
     let prev_active = st.panel.active_summon_hotkey
     let prev_reg = st.panel.active_hotkey_registered
     let prev_sp = st.panel.spotlight_owns_cmd_space
-    if owners.len() == 1 { let _ = OverrideStore.clear_hotkey(mut st.overrides, owners[0]) }
+    if clear_owner.len() > 0 { let _ = OverrideStore.clear_hotkey(mut st.overrides, clear_owner) }
     match app_apply_summon_hotkey(mut st, host, next, true) {
         .Err(err) => {
             st.overrides.hotkeys = original_hotkeys
@@ -454,6 +460,22 @@ priv fn app_recorder_bind_summon(mut st: LauncherState, host: HostHandle, kc: u3
             app_set_toast(mut st, msg, now_ns)
         }
     }
+}
+
+/// Bind a solo Windows-key tap captured by the Windows hook while the Summon Hotkey recorder listens.
+priv fn app_recorder_win_tap(mut st: LauncherState, host: HostHandle, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {
+    if !st.platform.is_windows() || !st.overlay.actions.recording() { return () }
+    if !st.overlay.actions.rec.is_summon() {
+        if st.panel.active_hotkey_registered && st.panel.active_summon_hotkey is SummonHotkey.Win {
+            app_recorder_summon_note(mut st)
+        }
+        return ()
+    }
+    if st.panel.active_hotkey_registered && st.panel.active_summon_hotkey is SummonHotkey.Win && st.overrides.summon_hotkey is SummonHotkey.Win {
+        app_set_recorder_note(mut st, "Already your summon shortcut")
+        return ()
+    }
+    app_recorder_commit_summon(mut st, host, SummonHotkey.Win, "", now_ns)
 }
 
 priv fn app_recorder_reset_summon(mut st: LauncherState, host: HostHandle, now_ns: u64) needs { AppServices, std.sys.Fs, std.sys.Clock } {

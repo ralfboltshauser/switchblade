@@ -96,7 +96,7 @@ pub enum RowActionKind {
     WinQuitApp,
     WinLayoutSave, WinLayoutApply, WinLayoutDelete,
     MenuItemsRefresh,
-    SummonRecord, SummonCmdSpace, SummonOptSpace, SummonCtrlSpace, SummonReset,
+    SummonRecord, SummonCmdSpace, SummonOptSpace, SummonCtrlSpace, SummonWin, SummonReset,
     MediaPlayPause,
     ScheduleJoinMeeting,
     ScheduleCopyLink,

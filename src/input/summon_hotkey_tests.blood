@@ -374,3 +374,137 @@ test "Linux summon hotkey parses, labels, registers with fallback, and reports u
         }
     }
 }
+
+test "Windows solo Win-key summon parses, persists, falls back to Auto elsewhere, and binds via actions and recorder" {
+    assert parse_summon_hotkey("win", Platform.Windows) == .Some(SummonHotkey.Win)
+    assert parse_summon_hotkey(" WIN ", Platform.Windows) == .Some(SummonHotkey.Win)
+    assert parse_summon_hotkey("win", Platform.MacOS) is .None
+    assert parse_summon_hotkey("win", Platform.Linux) is .None
+    assert parse_summon_hotkey("win+win", Platform.Windows) is .None
+    assert parse_summon_hotkey("win+space", Platform.Windows) == .Some(SummonHotkey.CtrlSpace)
+
+    assert summon_hotkey_slug(SummonHotkey.Win) == "win"
+    assert summon_hotkey_raw_label(SummonHotkey.Win) == "Win"
+    assert summon_hotkey_compact_label(Platform.Windows, SummonHotkey.Win) == "Win"
+    assert summon_hotkey_display_label(Platform.Windows, SummonHotkey.Win) == "Win"
+    assert summon_hotkey_boot_label(Platform.Windows, SummonHotkey.Win) == "Win"
+    assert summon_hotkey_display_label(Platform.MacOS, SummonHotkey.Win) == "⌥ Space"
+    assert summon_hotkey_chord(SummonHotkey.Win) == (SUMMON_KEYS_WIN.to_u32(), 0)
+
+    // K\twin decodes to Win on Windows and cleanly falls back to Auto on macOS and Linux.
+    let o = OverrideStore.new()
+    o.summon_hotkey = SummonHotkey.Win
+    let encoded = OverrideStore.encode_tsv(o)
+    assert encoded.contains("K\twin\n")
+    assert summon_hotkey_decode_tsv_for(["K", "win"], Platform.Windows) == SummonHotkey.Win
+    assert summon_hotkey_decode_tsv_for(["K", "win"], Platform.MacOS) == SummonHotkey.Auto
+    assert summon_hotkey_decode_tsv_for(["K", "win"], Platform.Linux) == SummonHotkey.Auto
+    let want_decoded = if Platform.detect().is_windows() { SummonHotkey.Win } else { SummonHotkey.Auto }
+    assert OverrideStore.decode_tsv(encoded).summon_hotkey == want_decoded
+
+    // Auto stays Alt+Space on Windows; non-Windows resolves Win as Auto.
+    assert startup_summon_pref(Platform.Windows, SummonHotkey.Auto) == SummonHotkey.OptSpace
+    assert startup_summon_pref(Platform.Windows, SummonHotkey.Win) == SummonHotkey.Win
+    assert startup_summon_pref(Platform.MacOS, SummonHotkey.Win) == SummonHotkey.Auto
+    assert startup_summon_pref(Platform.Linux, SummonHotkey.Win) == SummonHotkey.OptSpace
+    assert summon_resolve_target(Platform.Linux, SummonHotkey.Win, false) == SummonHotkey.OptSpace
+    assert summon_resolve_target(Platform.Windows, SummonHotkey.Win, false) == SummonHotkey.Win
+    assert summon_resolve_target(Platform.MacOS, SummonHotkey.Win, false) == SummonHotkey.CmdSpace
+    assert summon_resolve_target(Platform.MacOS, SummonHotkey.Win, true) == SummonHotkey.OptSpace
+
+    provide { std.sys.Host, std.os.Libc, AppTest } {
+        let host = HostHandle { raw: 0 }
+        let opts = CliOptions {}
+        let (wk, wn) = register_preferred_hotkey(host, Platform.Windows, opts, SummonHotkey.Win, false)
+        assert wk == SummonHotkey.Win && wn == "Win"
+        let (ck, cn) = register_preferred_hotkey(host, Platform.Windows, CliOptions { cli_hotkey: SummonHotkey.Win }, SummonHotkey.OptSpace, false)
+        assert ck == SummonHotkey.Win && cn == "Win"
+        let (mk, _) = register_preferred_hotkey(host, Platform.MacOS, CliOptions { cli_hotkey: SummonHotkey.Win }, SummonHotkey.Win, false)
+        assert mk == SummonHotkey.CmdSpace
+        provide { Input.OptOnly } {
+            let (fb, fbn) = register_preferred_hotkey(host, Platform.Windows, opts, SummonHotkey.Win, false)
+            assert fb == SummonHotkey.OptSpace && fbn == "Alt+Space (Win unavailable)"
+        }
+
+        // Settings > Hotkeys actions on Windows include "Use Windows Key" and mention administrator windows.
+        let vs = LauncherViewState.new()
+        let st = test_launcher(ViewMode.Settings, true)
+        st.visible = true
+        st.platform = Platform.Windows
+        st.panel.settings.tab = SettingsSection.Hotkeys
+        st.panel.active_summon_hotkey = SummonHotkey.OptSpace
+        st.panel.active_hotkey_registered = true
+        let acts = build_settings_actions(st)
+        assert acts.len() == 4 && acts[3].kind is RowActionKind.SummonWin && acts[3].title == "Use Windows Key"
+        app_exec_settings_action(mut st, mut vs, host, RowActionKind.SummonWin, 100)
+        assert st.overrides.summon_hotkey == SummonHotkey.Win && st.panel.active_summon_hotkey == SummonHotkey.Win
+        assert settings_snapshot(st).summon_hotkey == "Win"
+        assert settings_summon_conflict(st) == ""
+        assert st.overlay.toast.contains("Win") && st.overlay.toast.contains("administrator")
+        let acts_after = build_settings_actions(st)
+        assert acts_after.len() == 5 && acts_after[4].kind is RowActionKind.SummonReset
+
+        // Stale WinKeyTap with no recorder open is ignored (does not hide panel).
+        let tap_ev = ui.HostEvent { kind: 9, mods: 0, a: MENU_WIN_KEY_TAP, b: 0, t_ns: 110 }
+        app_dispatch_event(mut st, mut vs, host, tap_ev, 110)
+        assert st.visible && !st.overlay.actions.recording()
+
+        // Per-item recorder never binds solo Win; shows reserved note while Win is active.
+        app_open_hotkey_recorder(mut st, host, "cmd:emoji", "Emoji")
+        app_dispatch_event(mut st, mut vs, host, tap_ev, 120)
+        assert st.overlay.actions.recording() && st.overlay.actions.rec.note == "Reserved for Summon Switchblade"
+        assert OverrideStore.get_hotkey(st.overrides, "cmd:emoji") is .None
+        app_recorder_close(mut st, host)
+
+        // Summon recorder shows "Already your summon shortcut" when Win is already saved.
+        app_open_summon_hotkey_recorder(mut st, host)
+        assert st.overlay.actions.rec.existing == "Win"
+        app_dispatch_event(mut st, mut vs, host, tap_ev, 130)
+        assert st.overlay.actions.recording() && st.overlay.actions.rec.note == "Already your summon shortcut"
+        app_recorder_close(mut st, host)
+
+        // Live Windows Summon recorder rolls back when the hook cannot start, and persists K\twin on success.
+        provide { switchblade_host.DesktopHost, Store.Live } {
+            let tmp = std.os.temp_dir("/tmp", "sb_summon_win")?
+            defer { let _ = (try std.os.remove_all(tmp)).is_ok() }
+            let home = resolve_store_home("/Users/demo", tmp)
+            let lst = test_launcher(ViewMode.Settings, false)
+            lst.visible = true
+            lst.home = home.clone()
+            lst.platform = Platform.Windows
+            lst.panel.settings.tab = SettingsSection.Hotkeys
+            lst.panel.active_summon_hotkey = SummonHotkey.OptSpace
+            lst.panel.active_hotkey_registered = true
+            lst.overrides.summon_hotkey = SummonHotkey.OptSpace
+            assert host_write_config_text(home, "overrides.tsv", OverrideStore.encode_tsv(lst.overrides))
+
+            provide { Input.OptOnly } {
+                app_open_summon_hotkey_recorder(mut lst, host)
+                app_dispatch_event(mut lst, mut vs, host, tap_ev, 200)
+                assert lst.overlay.actions.recording()
+                assert lst.overlay.actions.rec.note == "Couldn't start the keyboard hook for Win"
+                assert lst.panel.active_summon_hotkey == SummonHotkey.OptSpace
+                assert lst.panel.active_hotkey_registered
+                assert lst.overrides.summon_hotkey == SummonHotkey.OptSpace
+                app_recorder_close(mut lst, host)
+            }
+
+            app_open_summon_hotkey_recorder(mut lst, host)
+            app_dispatch_event(mut lst, mut vs, host, tap_ev, 210)
+            assert !lst.overlay.actions.open
+            assert lst.panel.active_summon_hotkey == SummonHotkey.Win && lst.overrides.summon_hotkey == SummonHotkey.Win
+            assert lst.overlay.toast.contains("administrator")
+            assert host_read_config_text(home, "overrides.tsv").contains("K\twin\n")
+        }
+
+        // macOS ignores WinKeyTap even while the Summon recorder is open.
+        let mst = test_launcher(ViewMode.Settings, true)
+        mst.visible = true
+        mst.platform = Platform.MacOS
+        mst.panel.settings.tab = SettingsSection.Hotkeys
+        mst.panel.active_summon_hotkey = SummonHotkey.OptSpace
+        app_open_summon_hotkey_recorder(mut mst, host)
+        app_dispatch_event(mut mst, mut vs, host, tap_ev, 300)
+        assert mst.overlay.actions.recording() && mst.panel.active_summon_hotkey == SummonHotkey.OptSpace
+    }
+}

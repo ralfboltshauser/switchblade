@@ -952,13 +952,11 @@ uint64_t switchblade_mac_set_app_icon(const uint8_t *slug, uint64_t len) {
 }
 
 // ---------------------------------------------------------------------------
-// The UI window owns RegisterHotKey for both summon and custom shortcuts.
-// There is no additional macOS-style pre-focus key capture to arm here.
+// The UI window owns RegisterHotKey for chord shortcuts; SWITCHBLADE_SUMMON_KEY_WIN arms the
+// opt-in solo Windows-key tap hook in keys_win.c, and any other key_code disarms it.
+extern uint64_t switchblade_win_keys_set_summon(uint64_t host, uint64_t key_code, uint64_t mods);
 uint64_t switchblade_mac_set_summon_keys(uint64_t host, uint64_t key_code, uint64_t mods) {
-    (void)host;
-    (void)key_code;
-    (void)mods;
-    return 0u;
+    return switchblade_win_keys_set_summon(host, key_code, mods);
 }
 
 // Permissions (mac TCC surface). Windows has no such grant gate for our use.

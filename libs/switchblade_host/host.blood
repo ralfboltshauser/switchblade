@@ -147,6 +147,8 @@ pub extern service DesktopHost {
     fn headless_step(host: u64) -> u64 = "switchblade_mac_headless_step"
     /// Main-thread pre-present sync: binds latest camera frame to external slot 1 and uploads ready thumbs.
     fn sync_frame(host: u64) -> u64 = "switchblade_mac_sync_frame"
+    /// Optional ASCII summary of the most recent present's host-side stage timings (Windows D3D12; 0 elsewhere).
+    fn present_diag(host: u64, mut buf: [u8]) -> u64 = "switchblade_mac_present_diag"
     fn set_glass_knobs(host: u64, knobs: [SwitchbladeGlassKnobs]) -> u64 = "switchblade_mac_set_glass_knobs"
     fn read_glass_knobs(host: u64, mut knobs: [SwitchbladeGlassKnobs]) -> u64 = "switchblade_mac_read_glass_knobs"
     fn toggle_knobs(host: u64, mode: u64) -> u64 = "switchblade_mac_toggle_knobs"

@@ -22,6 +22,7 @@ pub struct HostRuntimeState {
     pub idx_scanning: bool = false
     pub reindex_feedback: Option<u64> = .None
     pub apps_reload_toast: bool = false
+    pub last_slow_present_ns: u64 = 0
     pub updater: UpdateState = UpdateState.new_off()
 }
 

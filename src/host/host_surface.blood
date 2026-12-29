@@ -408,6 +408,11 @@ priv fn host_present_icons(
     Panel.present_icons(host, mut fb, mut icons, mut text, flags)
 }
 
+/// Optional host-side stage timing summary for the most recent presented frame.
+priv fn host_present_diag(host: HostHandle) -> str needs { Panel } {
+    Panel.present_diag(host)
+}
+
 /// Render an encoded frame directly into `offscreen_tex` (`ui.PRESENT_OFFSCREEN`) without touching
 /// `CAMetalLayer` or waking displays, then save a Display-P3 Retina PNG to `path`.
 priv fn host_render_screenshot(

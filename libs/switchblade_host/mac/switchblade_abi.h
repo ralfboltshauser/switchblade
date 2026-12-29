@@ -260,6 +260,7 @@ uint64_t switchblade_mac_start_drag(uint64_t host);
 uint64_t switchblade_mac_reset_panel_position(uint64_t host);
 uint64_t switchblade_mac_headless_step(uint64_t host);
 uint64_t switchblade_mac_sync_frame(uint64_t host);
+uint64_t switchblade_mac_present_diag(uint64_t host, uint8_t *buf, uint64_t cap);
 uint64_t switchblade_mac_set_glass_knobs(uint64_t host, const SwitchbladeGlassKnobs *knobs, uint64_t count);
 uint64_t switchblade_mac_read_glass_knobs(uint64_t host, SwitchbladeGlassKnobs *knobs, uint64_t cap);
 uint64_t switchblade_mac_toggle_knobs(uint64_t host, uint64_t mode);

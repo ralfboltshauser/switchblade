@@ -185,9 +185,13 @@ priv fn app_present(host: HostHandle, mut st: LauncherState, mut vs: LauncherVie
     if !st.headless && st.platform.is_macos() {
         app_sync_text_fields(st, mut vs, host)
     }
-    let r_us = (std.sys.Clock.now() - r0) / 1000
-    let pflags = pack_present_flags(vs.any_active && st.visible, r_us)
+    let p0 = std.sys.Clock.now()
+    let r_us = if p0 > r0 { (p0 - r0) / 1000 } else { 0 }
+    let active = vs.any_active && st.visible
+    let pflags = pack_present_flags(active, r_us)
     host_present_icons(host, mut vs.buffers, mut vs.icons, mut vs.text, pflags)
+    let p1 = std.sys.Clock.now()
+    if p1 > p0 { app_log_slow_present(mut st, host, r_us, (p1 - p0) / 1000, active, p1) }
     st.dirty = false
     if st.panel.pending_show && st.visible {
         st.panel.pending_show = false

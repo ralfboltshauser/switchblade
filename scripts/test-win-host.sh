@@ -41,6 +41,10 @@ echo "=== snippets_win_core_test ==="
 "$CC" "${CFLAGS[@]}" tests/snippets_win_core_test.c -o "$WORK/snippets_win_core_test.exe"
 "$WORK/snippets_win_core_test.exe"
 
+echo "=== frame_pacing_win_test ==="
+"$CC" "${CFLAGS[@]}" -Ilibs/ui/win tests/frame_pacing_win_test.c -o "$WORK/frame_pacing_win_test.exe"
+"$WORK/frame_pacing_win_test.exe"
+
 echo "=== keys_win_test ==="
 "$CC" "${CFLAGS[@]}" tests/keys_win.c -o "$WORK/keys_win_test.exe" -luser32
 "$WORK/keys_win_test.exe"
@@ -83,4 +87,4 @@ echo "=== apps_win_test (apps_win + watch_win, headless) ==="
 "$CC" "${CFLAGS[@]}" -DAPPS_WIN_TEST_HOOKS -DWATCH_WIN_TEST_HOOKS -DSB_APPS_OWNS_LAUNCHERS tests/apps_win_test.c libs/switchblade_host/win/apps_win.c libs/switchblade_host/win/watch_win.c -o "$WORK/apps_win_test.exe" -lole32 -loleaut32 -luuid -lshell32 -lshlwapi -luser32 -ladvapi32 -liphlpapi -ldwmapi -lversion -lws2_32
 "$WORK/apps_win_test.exe"
 
-echo "test-win-host.sh: all 10 suites passed"
+echo "test-win-host.sh: all 11 suites passed"

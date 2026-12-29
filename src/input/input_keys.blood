@@ -2,7 +2,7 @@
 /// menu, the ⌘C/⌘⇧C copy chords, Camera keys, Tab, per-mode navigation, and typed characters.
 namespace switchblade
 
-/// Matches `UI_MOD_REPEAT` in `libs/ui/win/compat/ui_host_abi.h` (held-key auto-repeat).
+/// Matches `UI_MOD_REPEAT` in `libs/ui/mac/ui_abi.h` and `libs/ui/win/compat/ui_host_abi.h` (held-key auto-repeat).
 priv const MOD_REPEAT: u32 = 16
 
 priv fn app_handle_camera_key(mut st: LauncherState, mut vs: LauncherViewState, host: HostHandle, key: u32, cmd: bool, now_ns: u64) needs { AppServices, std.sys.Clock } {

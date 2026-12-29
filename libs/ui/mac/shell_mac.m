@@ -2994,6 +2994,7 @@ static uint64_t blood_ui_poll_impl(
                         tl_live_poll.in_appkit_send = false;
                     } else if (t == NSEventTypeKeyDown) {
                         uint32_t mods = translate_mods(e.modifierFlags);
+                        uint32_t ev_mods = ui_key_event_mods(e);
                         int32_t named = named_key_code(e.keyCode);
                         int32_t hw_kc = (int32_t)e.keyCode;
                         // A Cmd chord the menu bar owns (Quit, Enter Full Screen) runs there and nowhere else.
@@ -3042,7 +3043,7 @@ static uint64_t blood_ui_poll_impl(
                             // closed during dispatch, or handled by its menu item or NSTextInputClient IME
                             handled_key = true;
                         } else if (named != 0) {
-                            inbox_push(dst, (HostEvent){ .kind = 7u, .mods = mods, .a = named, .b = hw_kc, .t_ns = ts });
+                            inbox_push(dst, (HostEvent){ .kind = 7u, .mods = ev_mods, .a = named, .b = hw_kc, .t_ns = ts });
                             handled_key = true;
                         } else if ((mods & (1u | 4u | 8u)) != 0) {
                             // Cmd, Option, or Ctrl chords name the unshifted base key, lowercase, so
@@ -3057,7 +3058,7 @@ static uint64_t blood_ui_poll_impl(
                             uint32_t ch = first_scalar(base.length ? base : e.charactersIgnoringModifiers);
                             ch = ui_resolve_shortcut_scalar_current(ch, mods, e.keyCode);
                             if (ch >= 32u && ch < 0xF700u) {
-                                inbox_push(dst, (HostEvent){ .kind = 7u, .mods = mods, .a = (int32_t)ch, .b = hw_kc, .t_ns = ts });
+                                inbox_push(dst, (HostEvent){ .kind = 7u, .mods = ev_mods, .a = (int32_t)ch, .b = hw_kc, .t_ns = ts });
                                 handled_key = true;
                             }
                         } else {
@@ -3072,7 +3073,7 @@ static uint64_t blood_ui_poll_impl(
                                 uint32_t raw = first_scalar(e.charactersIgnoringModifiers);
                                 if (raw >= 'A' && raw <= 'Z') raw += 32u;
                                 if (raw >= 32u && raw != 127u && raw < 0xF700u) {
-                                    inbox_push(dst, (HostEvent){ .kind = 7u, .mods = mods, .a = (int32_t)raw, .b = hw_kc, .t_ns = ts });
+                                    inbox_push(dst, (HostEvent){ .kind = 7u, .mods = ev_mods, .a = (int32_t)raw, .b = hw_kc, .t_ns = ts });
                                     handled_key = true;
                                 }
                             }
@@ -3240,10 +3241,12 @@ uint64_t blood_ui_present_frame(
     bool any_active = (flags & 1uLL) != 0;
     uint64_t kind_bits = (flags & 6uLL);
     bool offscreen_only = (flags & UI_PRESENT_OFFSCREEN) != 0;
+    bool prewarm = !offscreen_only && (flags & UI_PRESENT_PREWARM) != 0;
     bool on_main = [NSThread isMainThread];
     bool caller_sync_tx = ((flags & UI_PRESENT_SYNC_TX) != 0) && on_main;
 
-    if (!offscreen_only) set_display_link_active(s, any_active);
+    bool presenting = !offscreen_only && !prewarm;
+    if (presenting) set_display_link_active(s, any_active);
 
     uint32_t qn = (uint32_t)(quad_count < UINT32_MAX ? quad_count : UINT32_MAX);
     uint32_t tn = (uint32_t)(tri_count < UINT32_MAX ? tri_count : UINT32_MAX);
@@ -3259,7 +3262,7 @@ uint64_t blood_ui_present_frame(
     }
 
     bool ov_toggled = false;
-    if (!offscreen_only && !s->headless) {
+    if (presenting && !s->headless) {
         if (on_main) {
             @autoreleasepool {
                 bool want_ov = shell_has_sibling_above_metal(s)
@@ -3273,7 +3276,7 @@ uint64_t blood_ui_present_frame(
 
     bool programmatic_sync = false;
     bool sync_tx = false;
-    if (!offscreen_only && on_main) {
+    if (presenting && on_main) {
         bool pre_show_sync = !s->headless && !atomic_load_explicit(&s->visible, memory_order_acquire);
         bool appkit_resize_tx = s->in_live_resize || s->in_set_frame_size;
         bool want_sync = s->sync_next_present || pre_show_sync || caller_sync_tx || ov_toggled;
@@ -3294,10 +3297,10 @@ uint64_t blood_ui_present_frame(
         clips, clip_n,
         sync_tx,
         side_w,
-        offscreen_only
+        offscreen_only ? UI_METAL_OFFSCREEN : prewarm ? UI_METAL_PREWARM : UI_METAL_WINDOW
     );
 
-    if (!offscreen_only && !s->headless && on_main) {
+    if (presenting && !s->headless && on_main) {
         @autoreleasepool {
             if (programmatic_sync) {
                 // Flush the implicit CATransaction containing both the programmatic window/layer
